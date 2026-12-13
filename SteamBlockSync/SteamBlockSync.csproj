@@ -1,35 +1,59 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>SteamBlockSync</AssemblyName>
     <RootNamespace>SteamBlockSync</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <GameDir>/home/dbonline/.steam/steam/steamapps/common/Lethal Company/Lethal Company_Data/Managed</GameDir>
+    <BepDir>/home/dbonline/.config/r2modmanPlus-local/LethalCompany/profiles/Main/BepInEx/core</BepDir>
+  </PropertyGroup>
+
   <ItemGroup>
     <Reference Include="BepInEx">
-      <HintPath>/home/dbonline/.config/r2modmanPlus-local/LethalCompany/profiles/Main/BepInEx/core/BepInEx.dll</HintPath>
+      <HintPath>$(BepDir)/BepInEx.dll</HintPath>
       <Private>false</Private>
     </Reference>
-
+    <Reference Include="0Harmony">
+      <HintPath>$(BepDir)/0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Assembly-CSharp">
-      <HintPath>/home/dbonline/.steam/steam/steamapps/common/Lethal Company/Lethal Company_Data/Managed/Assembly-CSharp.dll</HintPath>
+      <HintPath>$(GameDir)/Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
-
+    <Reference Include="Facepunch.Steamworks.Win64">
+      <HintPath>$(GameDir)/Facepunch.Steamworks.Win64.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine">
-      <HintPath>/home/dbonline/.steam/steam/steamapps/common/Lethal Company/Lethal Company_Data/Managed/UnityEngine.dll</HintPath>
+      <HintPath>$(GameDir)/UnityEngine.dll</HintPath>
       <Private>false</Private>
     </Reference>
-
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>/home/dbonline/.steam/steam/steamapps/common/Lethal Company/Lethal Company_Data/Managed/UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(GameDir)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(GameDir)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(GameDir)/Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.Netcode.Runtime">
+      <HintPath>$(GameDir)/Unity.Netcode.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(GameDir)/Unity.TextMeshPro.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
-
 </Project>

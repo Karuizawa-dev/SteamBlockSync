@@ -1,40 +1,26 @@
 using System.IO;
 using BepInEx;
+using HarmonyLib;
 
 namespace SteamBlockSync
 {
-    [BepInPlugin(
-        "com.steamblocksync.plugin",
-        "SteamBlockSync",
-        "0.1.0"
-    )]
+    [BepInPlugin("com.steamblocksync.plugin", "SteamBlockSync", "0.2.0")]
     public class Plugin : BaseUnityPlugin
     {
+        private Harmony _harmony;
+
         private void Awake()
         {
-            Logger.LogInfo("SteamBlockSync 0.1.0 is loading!");
+            Logger.LogInfo("SteamBlockSync 0.2.0 is loading...");
 
-            string configDirectory = Path.Combine(
-                Paths.ConfigPath,
-                "SteamBlockSync"
-            );
+            string configDirectory = Path.Combine(Paths.ConfigPath, "SteamBlockSync");
+            BlacklistManager.Initialize(configDirectory, Logger);
 
-            Directory.CreateDirectory(configDirectory);
+            Patches.Initialize(Logger);
+            _harmony = new Harmony("com.steamblocksync.plugin");
+            _harmony.PatchAll();
 
-            string blacklistPath = Path.Combine(
-                configDirectory,
-                "personal_blacklist.txt"
-            );
-
-            if (!File.Exists(blacklistPath))
-            {
-                File.WriteAllText(blacklistPath, "");
-            }
-
-            Logger.LogInfo("Personal blacklist initialized.");
-            Logger.LogInfo("Blacklist location: " + blacklistPath);
-
-            Logger.LogInfo("SteamBlockSync loaded successfully!");
+            Logger.LogInfo("SteamBlockSync 0.2.0 loaded successfully!");
         }
     }
 }

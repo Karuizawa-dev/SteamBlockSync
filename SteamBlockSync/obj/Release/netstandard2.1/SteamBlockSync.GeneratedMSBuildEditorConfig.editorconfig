@@ -1,0 +1,5 @@
+is_global = true
+build_property.RootNamespace = SteamBlockSync
+build_property.ProjectDir = /home/dbonline/SteamBlockSync/SteamBlockSync/
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 

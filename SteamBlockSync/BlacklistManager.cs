@@ -1,8 +1,11 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using BepInEx.Logging;
+using HarmonyLib;
 using Steamworks;
 
 namespace SteamBlockSync
@@ -39,17 +42,14 @@ namespace SteamBlockSync
             LoadManualBlacklist();
             LoadCachedSteamBlacklist();
         }
-
         public static void LoadManualBlacklist()
         {
             ManualBlacklist.Clear();
             if (!File.Exists(_manualBlacklistPath)) return;
-
             foreach (string rawLine in File.ReadAllLines(_manualBlacklistPath))
             {
                 string line = rawLine.Trim();
                 if (string.IsNullOrEmpty(line) || line.StartsWith("#")) continue;
-
                 if (ulong.TryParse(line, out ulong steamId) && steamId > 76561197960265728UL)
                     ManualBlacklist.Add(steamId);
             }
@@ -59,7 +59,6 @@ namespace SteamBlockSync
         {
             SteamSyncedBlacklist.Clear();
             if (!File.Exists(_steamSyncedPath)) return;
-
             foreach (string rawLine in File.ReadAllLines(_steamSyncedPath))
             {
                 string line = rawLine.Trim();
@@ -83,11 +82,38 @@ namespace SteamBlockSync
                 }
 
                 var currentBlocked = new HashSet<ulong>();
-                foreach (Friend blockedUser in SteamFriends.GetBlocked())
+                var relCounts = new Dictionary<string, int>();
+
+                MethodInfo getWithFlag = AccessTools.Method(typeof(SteamFriends), "GetFriendsWithFlag");
+                Type flagType = typeof(SteamFriends).Assembly.GetType("Steamworks.FriendFlags");
+
+                if (getWithFlag != null && flagType != null)
                 {
-                    if (blockedUser.Id.Value > 76561197960265728UL)
-                        currentBlocked.Add(blockedUser.Id.Value);
+                    object allFlag = Enum.ToObject(flagType, 0xFFFF);
+                    if (getWithFlag.Invoke(null, new object[] { allFlag }) is IEnumerable friends)
+                    {
+                        foreach (object item in friends)
+                        {
+                            if (item is Friend f)
+                            {
+                                string relName = f.Relationship.ToString();
+                                relCounts[relName] = relCounts.ContainsKey(relName) ? relCounts[relName] + 1 : 1;
+
+                                if (f.IsBlocked ||
+                                    f.Relationship == Relationship.Blocked ||
+                                    f.Relationship == Relationship.Ignored ||
+                                    f.Relationship == Relationship.IgnoredFriend)
+                                {
+                                    if (f.Id.Value > 76561197960265728UL)
+                                        currentBlocked.Add(f.Id.Value);
+                                }
+                            }
+                        }
+                    }
                 }
+
+                string breakdown = string.Join(", ", relCounts.Select(kv => $"{kv.Key}={kv.Value}"));
+                _logger.LogInfo($"Steam relationships breakdown: {breakdown}");
 
                 added = currentBlocked.Count(id => !SteamSyncedBlacklist.Contains(id));
                 removed = SteamSyncedBlacklist.Count(id => !currentBlocked.Contains(id));

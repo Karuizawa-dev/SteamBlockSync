@@ -1,11 +1,8 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using BepInEx.Logging;
-using HarmonyLib;
 using Steamworks;
 
 namespace SteamBlockSync
@@ -17,7 +14,6 @@ namespace SteamBlockSync
         private static string _customBlacklistPath;
         private static ManualLogSource _logger;
 
-        // Maps SteamID64 -> First-detected UTC timestamp (ISO-8601)
         private static readonly Dictionary<ulong, string> SteamSyncedEntries = new Dictionary<ulong, string>();
         private static readonly HashSet<ulong> CustomBlacklist = new HashSet<ulong>();
 
@@ -34,10 +30,10 @@ namespace SteamBlockSync
             _customBlacklistPath = Path.Combine(_configDir, "custom_blacklist.txt");
 
             if (!File.Exists(_steamSyncedPath))
-                File.WriteAllText(_steamSyncedPath, "# Auto-generated from your Steam blocked communication list.\n");
+                File.WriteAllText(_steamSyncedPath, "# Auto-generated from your Steam blocked users list.\n");
 
             if (!File.Exists(_customBlacklistPath))
-                File.WriteAllText(_customBlacklistPath, "# Add one 17-digit SteamID64 per line (lines starting with # are ignored).\n");
+                File.WriteAllText(_customBlacklistPath, "# Optional: add one 17-digit SteamID64 per line.\n");
 
             LoadSteamSyncedFile();
             LoadCustomBlacklistFile();
@@ -89,23 +85,10 @@ namespace SteamBlockSync
                 if (!SteamClient.IsValid) { error = "SteamClient not ready."; return false; }
 
                 var currentBlocked = new HashSet<ulong>();
-                MethodInfo getWithFlag = AccessTools.Method(typeof(SteamFriends), "GetFriendsWithFlag");
-                Type flagType = typeof(SteamFriends).Assembly.GetType("Steamworks.FriendFlags");
-
-                if (getWithFlag != null && flagType != null)
+                foreach (Friend f in SteamFriends.GetBlocked())
                 {
-                    object allFlag = Enum.ToObject(flagType, 0xFFFF);
-                    if (getWithFlag.Invoke(null, new object[] { allFlag }) is IEnumerable friends)
-                    {
-                        foreach (object item in friends)
-                        {
-                            if (item is Friend f && f.Id.Value > 76561197960265728UL &&
-                                (f.IsBlocked || f.Relationship == Relationship.Blocked || f.Relationship == Relationship.Ignored || f.Relationship == Relationship.IgnoredFriend))
-                            {
-                                currentBlocked.Add(f.Id.Value);
-                            }
-                        }
-                    }
+                    if (f.Id.Value > 76561197960265728UL)
+                        currentBlocked.Add(f.Id.Value);
                 }
 
                 string nowUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
@@ -114,9 +97,7 @@ namespace SteamBlockSync
                 foreach (ulong id in currentBlocked)
                 {
                     if (SteamSyncedEntries.TryGetValue(id, out string existingTimestamp))
-                    {
                         updatedEntries[id] = existingTimestamp;
-                    }
                     else
                     {
                         updatedEntries[id] = nowUtc;
@@ -130,7 +111,7 @@ namespace SteamBlockSync
                 foreach (var kv in updatedEntries)
                     SteamSyncedEntries[kv.Key] = kv.Value;
 
-                var lines = new List<string> { "# Auto-generated from your Steam blocked communication list." };
+                var lines = new List<string> { "# Auto-generated from your Steam blocked users list." };
                 lines.AddRange(SteamSyncedEntries.Select(kv => $"{kv.Key},{kv.Value}"));
                 File.WriteAllLines(_steamSyncedPath, lines);
 

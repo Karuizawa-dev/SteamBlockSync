@@ -1,5 +1,4 @@
 using System;
-using System.Reflection;
 using BepInEx.Logging;
 using HarmonyLib;
 using Steamworks;
@@ -14,7 +13,6 @@ namespace SteamBlockSync
     {
         private static ManualLogSource _logger;
         private static bool _initialSyncDone = false;
-        private static readonly MethodInfo AddChatMessageMethod = AccessTools.Method(typeof(HUDManager), "AddChatMessage");
 
         public static void Initialize(ManualLogSource logger)
         {
@@ -47,7 +45,7 @@ namespace SteamBlockSync
                 ulong joiningSteamId = friend.Id.Value;
                 if (!BlacklistManager.IsBlacklisted(joiningSteamId, out string reason)) return;
 
-                _logger.LogWarning($"[BLOCKED] Rejecting {friend.Name} ({joiningSteamId}) - Reason: {reason}");
+                _logger.LogWarning($"[BLOCKED] Kicking {friend.Name} ({joiningSteamId}) - Reason: {reason}");
 
                 if (__instance.steamIdsInLobby != null && __instance.steamIdsInLobby.Contains(friend.Id))
                     __instance.steamIdsInLobby.Remove(friend.Id);
@@ -89,21 +87,15 @@ namespace SteamBlockSync
             {
                 BlacklistManager.LoadCustomBlacklistFile();
                 if (BlacklistManager.SyncFromSteam(out int added, out int removed, out string error))
-                    SendLocalMessage(__instance, $"Synced: {BlacklistManager.SteamSyncedCount} Steam blocked (+{added}/-{removed}), {BlacklistManager.CustomCount} custom.");
+                    _logger.LogInfo($"[SteamBlockSync] Synced: {BlacklistManager.SteamSyncedCount} Steam blocked (+{added}/-{removed}), {BlacklistManager.CustomCount} custom.");
                 else
-                    SendLocalMessage(__instance, $"Steam sync failed: {error}");
+                    _logger.LogWarning($"[SteamBlockSync] Steam sync failed: {error}");
             }
             else
             {
-                SendLocalMessage(__instance, $"SteamBlockSync v1.0.1 | Steam Blocked: {BlacklistManager.SteamSyncedCount} | Custom: {BlacklistManager.CustomCount} | Use /sbs r to refresh.");
+                _logger.LogInfo($"[SteamBlockSync] v1.0.2 | Steam Blocked: {BlacklistManager.SteamSyncedCount} | Custom: {BlacklistManager.CustomCount} | Use /sbs r to refresh.");
             }
             return false;
-        }
-
-        private static void SendLocalMessage(HUDManager hud, string message)
-        {
-            _logger.LogInfo($"[Chat] {message}");
-            AddChatMessageMethod?.Invoke(hud, new object[] { message, "SteamBlockSync", -1, false });
         }
     }
 }

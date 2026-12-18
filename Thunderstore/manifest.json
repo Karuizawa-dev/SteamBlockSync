@@ -1,7 +1,7 @@
 {
   "name": "SteamBlockSync",
   "version_number": "1.0.1",
-  "website_url": "https://github.com",
+  "website_url": "https://github.com/Karuizawa-dev/SteamBlockSync",
   "description": "Host-only utility that automatically prevents players you have blocked on Steam from joining your Lethal Company lobby.",
   "dependencies": [
     "BepInEx-BepInExPack-5.4.2100"

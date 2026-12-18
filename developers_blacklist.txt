@@ -1,2 +1,0 @@
-# SteamBlockSync Curated Developers' Blacklist
-# Add verified SteamID64 entries below (one per line)

@@ -26,17 +26,13 @@ namespace SteamBlockSync
         private static void MenuManager_Start_Postfix()
         {
             if (_initialSyncDone) return;
+            _initialSyncDone = true;
 
-            BlacklistManager.LoadManualBlacklist();
-            if (BlacklistManager.SyncFromSteam(out int added, out int removed, out string error))
-            {
-                _initialSyncDone = true;
-                _logger.LogInfo($"Startup Steam sync finished. Total personal blacklist: {BlacklistManager.TotalPersonalCount}");
-            }
-            else
-            {
+            string error = null;
+            if (ModConfig.AutoSyncSteam.Value && BlacklistManager.SyncFromSteam(out _, out _, out error))
+                _logger.LogInfo($"Startup Steam sync finished. Total Steam blocked: {BlacklistManager.SteamSyncedCount}");
+            else if (ModConfig.AutoSyncSteam.Value)
                 _logger.LogWarning($"Startup Steam sync skipped: {error}");
-            }
         }
 
         [HarmonyPatch(typeof(GameNetworkManager), "SteamMatchmaking_OnLobbyMemberJoined")]
@@ -45,36 +41,31 @@ namespace SteamBlockSync
         {
             try
             {
-                if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsHost)
-                    return;
+                if (!ModConfig.AutoKick.Value) return;
+                if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsHost) return;
 
                 ulong joiningSteamId = friend.Id.Value;
-                if (!BlacklistManager.IsBlacklisted(joiningSteamId))
-                    return;
+                if (!BlacklistManager.IsBlacklisted(joiningSteamId, out string reason)) return;
 
-                _logger.LogWarning($"[BLOCKED] Rejecting blacklisted player {friend.Name} ({joiningSteamId}) from lobby.");
+                _logger.LogWarning($"[BLOCKED] Rejecting {friend.Name} ({joiningSteamId}) - Reason: {reason}");
 
                 if (__instance.steamIdsInLobby != null && __instance.steamIdsInLobby.Contains(friend.Id))
                     __instance.steamIdsInLobby.Remove(friend.Id);
 
                 if (StartOfRound.Instance != null && StartOfRound.Instance.allPlayerScripts != null)
                 {
-                    for (int i = 0; i < StartOfRound.Instance.allPlayerScripts.Length; i++)
+                    for (int i = 1; i < StartOfRound.Instance.allPlayerScripts.Length; i++)
                     {
                         var player = StartOfRound.Instance.allPlayerScripts[i];
-                        if (player != null && player.playerSteamId == joiningSteamId && i != 0)
+                        if (player != null && player.playerSteamId == joiningSteamId)
                         {
                             StartOfRound.Instance.KickPlayer(i);
-                            _logger.LogInfo($"Kicked blacklisted player slot {i} ({joiningSteamId}).");
                             break;
                         }
                     }
                 }
             }
-            catch (Exception ex)
-            {
-                _logger.LogError($"Error checking joining lobby member: {ex}");
-            }
+            catch (Exception ex) { _logger.LogError($"Error checking joining lobby member: {ex}"); }
         }
 
         [HarmonyPatch(typeof(HUDManager), "SubmitChat_performed")]
@@ -82,53 +73,31 @@ namespace SteamBlockSync
         private static bool SubmitChat_Prefix(HUDManager __instance, InputAction.CallbackContext context)
         {
             if (__instance.chatTextField == null) return true;
-
             string text = __instance.chatTextField.text?.Trim();
             if (string.IsNullOrEmpty(text)) return true;
 
             if (!text.Equals("/sbs", StringComparison.OrdinalIgnoreCase) &&
                 !text.StartsWith("/sbs ", StringComparison.OrdinalIgnoreCase))
-            {
                 return true;
-            }
 
             __instance.chatTextField.text = "";
             __instance.chatTextField.DeactivateInputField();
-            if (__instance.localPlayer != null)
-                __instance.localPlayer.isTypingChat = false;
+            if (__instance.localPlayer != null) __instance.localPlayer.isTypingChat = false;
 
-            HandleCommand(__instance, text);
-            return false;
-        }
-
-        private static void HandleCommand(HUDManager hud, string input)
-        {
-            string arg = input.Length > 4 ? input.Substring(4).Trim().ToLowerInvariant() : "";
-
-            switch (arg)
+            string arg = text.Length > 4 ? text.Substring(4).Trim().ToLowerInvariant() : "";
+            if (arg == "r" || arg == "refresh")
             {
-                case "":
-                    SendLocalMessage(hud, $"SteamBlockSync v0.2.0 active. Total blocked: {BlacklistManager.TotalPersonalCount} (Steam: {BlacklistManager.SteamSyncedCount}, Manual: {BlacklistManager.ManualCount}).");
-                    break;
-
-                case "r":
-                case "refresh":
-                    BlacklistManager.LoadManualBlacklist();
-                    if (BlacklistManager.SyncFromSteam(out int added, out int removed, out string error))
-                        SendLocalMessage(hud, $"Steam blacklist synced: {BlacklistManager.SteamSyncedCount} Steam blocks (+{added} / -{removed}). Total active: {BlacklistManager.TotalPersonalCount}.");
-                    else
-                        SendLocalMessage(hud, $"Steam sync failed: {error}");
-                    break;
-
-                case "list":
-                    SendLocalMessage(hud, $"Personal Blacklist: {BlacklistManager.TotalPersonalCount} total ({BlacklistManager.SteamSyncedCount} Steam-synced, {BlacklistManager.ManualCount} manual).");
-                    break;
-
-                case "help":
-                default:
-                    SendLocalMessage(hud, "Commands: /sbs (status), /sbs r (sync Steam blocks), /sbs list (counts), /sbs help");
-                    break;
+                BlacklistManager.LoadCustomBlacklistFile();
+                if (BlacklistManager.SyncFromSteam(out int added, out int removed, out string error))
+                    SendLocalMessage(__instance, $"Synced: {BlacklistManager.SteamSyncedCount} Steam blocked (+{added}/-{removed}), {BlacklistManager.CustomCount} custom.");
+                else
+                    SendLocalMessage(__instance, $"Steam sync failed: {error}");
             }
+            else
+            {
+                SendLocalMessage(__instance, $"SteamBlockSync v1.0.1 | Steam Blocked: {BlacklistManager.SteamSyncedCount} | Custom: {BlacklistManager.CustomCount} | Use /sbs r to refresh.");
+            }
+            return false;
         }
 
         private static void SendLocalMessage(HUDManager hud, string message)

@@ -4,14 +4,15 @@ using HarmonyLib;
 
 namespace SteamBlockSync
 {
-    [BepInPlugin("com.steamblocksync.plugin", "SteamBlockSync", "0.2.0")]
+    [BepInPlugin("com.steamblocksync.plugin", "SteamBlockSync", "1.0.1")]
     public class Plugin : BaseUnityPlugin
     {
         private Harmony _harmony;
 
         private void Awake()
         {
-            Logger.LogInfo("SteamBlockSync 0.2.0 is loading...");
+            Logger.LogInfo("SteamBlockSync 1.0.1 is loading...");
+            ModConfig.Initialize(Config);
 
             string configDirectory = Path.Combine(Paths.ConfigPath, "SteamBlockSync");
             BlacklistManager.Initialize(configDirectory, Logger);
@@ -20,7 +21,7 @@ namespace SteamBlockSync
             _harmony = new Harmony("com.steamblocksync.plugin");
             _harmony.PatchAll();
 
-            Logger.LogInfo("SteamBlockSync 0.2.0 loaded successfully!");
+            Logger.LogInfo("SteamBlockSync 1.0.1 loaded successfully!");
         }
     }
 }
